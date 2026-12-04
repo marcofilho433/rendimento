@@ -140,12 +140,10 @@
     const groupId = byId("group-filter").value;
     const assetId = byId("asset-filter").value;
     const driverId = byId("driver-filter").value;
-    const orgGroups = selectedOrgGroups();
     return state.trips.filter((trip) => {
       const deviceId = refId(trip.device);
       if (assetId && deviceId !== assetId) return false;
       if (groupId && !(state.groupDeviceGroupId === groupId && (state.groupDevices || []).some((item) => item.id === deviceId))) return false;
-      if (!groupId && orgGroups.length && !state.devices.some((item) => item.id === deviceId)) return false;
       return true;
     });
   }
