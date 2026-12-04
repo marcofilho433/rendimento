@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const byId = (id) => document.getElementById(id);
-  const state = { api: null, pageState: null, groups: [], devices: [], users: [], trips: [], fuel: [], focused: false, request: 0 };
+  const state = { api: null, pageState: null, groups: [], devices: [], groupDevices: null, groupDeviceGroupId: null, users: [], trips: [], fuel: [], focused: false, request: 0 };
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
   const refId = (ref) => ref && typeof ref === "object" ? ref.id : ref || "";
   const fmt = (value, digits) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
@@ -36,24 +36,31 @@
     ], resolve, reject));
   }
   function updateDimensions(result) {
-    state.groups = result[0] || [];
+    state.groups = (result[0] || []).map((group) => ({ id: group.id, name: group.name || "Grupo sem nome" })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     state.devices = result[1] || [];
     state.users = result[2] || [];
-    const availableGroups = new Map();
-    state.devices.forEach((device) => (device.groups || []).forEach((group) => {
-      const id = refId(group);
-      const full = state.groups.find((item) => item.id === id);
-      if (id) availableGroups.set(id, { id: id, name: full ? full.name : (group.name || id) });
-    }));
     const priorGroup = byId("group-filter").value;
-    const groups = Array.from(availableGroups.values()).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    setOptions(byId("group-filter"), groups, "Todos os grupos", priorGroup);
+    setOptions(byId("group-filter"), state.groups, "Todos os grupos", priorGroup);
     updateAssetOptions();
     updateDriverOptions();
   }
+  function loadGroupDevices(groupId) {
+    return new Promise((resolve, reject) => state.api.call("Get", {
+      typeName: "Device",
+      search: { groups: [{ id: groupId }] },
+      resultsLimit: 10000
+    }, resolve, reject)).then((devices) => {
+      state.groupDevices = devices || [];
+      state.groupDeviceGroupId = groupId;
+      if (byId("group-filter").value === groupId) updateAssetOptions();
+    });
+  }
   function updateAssetOptions() {
     const groupId = byId("group-filter").value;
-    const assets = state.devices.filter((device) => !groupId || (device.groups || []).some((group) => refId(group) === groupId))
+    const devices = groupId
+      ? (state.groupDeviceGroupId === groupId ? state.groupDevices || [] : [])
+      : state.devices;
+    const assets = devices
       .map((device) => ({ id: device.id, name: device.name || device.id }))
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     setOptions(byId("asset-filter"), assets, "Todos os ativos");
@@ -86,6 +93,20 @@
     const selectedAsset = byId("asset-filter").value;
     const selectedDriver = byId("driver-filter").value;
     const groupIds = selectedGroup ? [selectedGroup] : orgGroups;
+    if (selectedGroup && state.groupDeviceGroupId !== selectedGroup) {
+      setStatus("Carregando ativos do grupo selecionado…", "");
+      byId("refresh-button").disabled = true;
+      loadGroupDevices(selectedGroup).then(() => {
+        if (!state.focused || byId("group-filter").value !== selectedGroup) return;
+        byId("refresh-button").disabled = false;
+        refreshData();
+      }).catch((error) => {
+        if (!state.focused) return;
+        byId("refresh-button").disabled = false;
+        setStatus("Falha ao carregar ativos do grupo: " + (error && error.message ? error.message : String(error)), "error");
+      });
+      return;
+    }
     let deviceSearch;
     if (selectedAsset) deviceSearch = { id: selectedAsset };
     else if (groupIds.length) deviceSearch = { groups: groupIds.map((id) => ({ id: id })) };
@@ -122,10 +143,9 @@
     const orgGroups = selectedOrgGroups();
     return state.trips.filter((trip) => {
       const deviceId = refId(trip.device);
-      const device = state.devices.find((item) => item.id === deviceId);
       if (assetId && deviceId !== assetId) return false;
-      if (groupId && !(device && (device.groups || []).some((group) => refId(group) === groupId))) return false;
-      if (!groupId && orgGroups.length && !(device && (device.groups || []).some((group) => orgGroups.includes(refId(group))))) return false;
+      if (groupId && !(state.groupDeviceGroupId === groupId && (state.groupDevices || []).some((item) => item.id === deviceId))) return false;
+      if (!groupId && orgGroups.length && !state.devices.some((item) => item.id === deviceId)) return false;
       return true;
     });
   }
