@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Rendimento de combustível | MyGeotab</title>
+  <link rel="stylesheet" href="main.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <main class="fuel-app" id="fuel-app">
+    <header class="fuel-header">
+      <div>
+        <p class="fuel-eyebrow">ANÁLISE DE FROTA <span id="period-label">· Últimos 30 dias</span></p>
+        <h1>Rendimento de combustível</h1>
+        <p class="fuel-subtitle">Consumo por motorista e veículo, calculado a partir das viagens com dados de combustível disponíveis.</p>
+      </div>
+      <button class="fuel-refresh" id="refresh-button" type="button" aria-label="Atualizar dados"><span aria-hidden="true">↻</span> Atualizar</button>
+    </header>
+    <section class="fuel-filters" aria-label="Filtros do relatório">
+      <label>Início <input id="date-from" type="date"></label>
+      <label>Fim <input id="date-to" type="date"></label>
+      <label>Grupo <select id="group-filter"><option value="">Todos os grupos</option></select></label>
+      <label>Ativo <select id="asset-filter"><option value="">Todos os ativos</option></select></label>
+      <label>Motorista <select id="driver-filter"><option value="">Todos os motoristas</option></select></label>
+    </section>
+    <div id="status" class="fuel-status" role="status" aria-live="polite">Conectando ao MyGeotab…</div>
+    <section class="fuel-summary" aria-label="Resumo do período">
+      <div><span>Rendimento médio</span><strong id="kpi-efficiency">—</strong></div>
+      <div><span>Distância considerada</span><strong id="kpi-distance">—</strong></div>
+      <div><span>Combustível considerado</span><strong id="kpi-fuel">—</strong></div>
+      <div><span>Viagens com dados</span><strong id="kpi-coverage">—</strong></div>
+    </section>
+    <section class="fuel-table-section" aria-labelledby="driver-heading">
+      <div class="fuel-section-heading"><div><p class="fuel-index">01 / MOTORISTAS</p><h2 id="driver-heading">Rendimento por motorista</h2></div><span id="driver-count" class="fuel-count">—</span></div>
+      <div class="fuel-table-wrap"><table><thead><tr><th scope="col">Motorista</th><th scope="col" class="numeric">Distância</th><th scope="col" class="numeric">Combustível</th><th scope="col" class="numeric">Rendimento</th><th scope="col" class="numeric">Viagens</th></tr></thead><tbody id="driver-rows"><tr><td colspan="5" class="fuel-empty">Aguardando dados.</td></tr></tbody></table></div>
+    </section>
+    <section class="fuel-table-section" aria-labelledby="asset-heading">
+      <div class="fuel-section-heading"><div><p class="fuel-index">02 / VEÍCULOS</p><h2 id="asset-heading">Rendimento por motorista e veículo</h2></div><span id="asset-count" class="fuel-count">—</span></div>
+      <div class="fuel-table-wrap"><table><thead><tr><th scope="col">Motorista</th><th scope="col">Ativo</th><th scope="col" class="numeric">Distância</th><th scope="col" class="numeric">Combustível</th><th scope="col" class="numeric">Rendimento</th></tr></thead><tbody id="asset-rows"><tr><td colspan="5" class="fuel-empty">Aguardando dados.</td></tr></tbody></table></div>
+    </section>
+    <footer class="fuel-footer" id="coverage-note">Fonte: viagens e eventos FuelAndEnergyUsed do MyGeotab. Rendimento = distância percorrida ÷ litros consumidos.</footer>
+  </main>
+</body>
+</html>

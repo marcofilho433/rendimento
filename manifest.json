@@ -1,0 +1,15 @@
+{
+  "name": "Rendimento de combustível",
+  "version": "1.0.0",
+  "items": [
+    {
+      "url": "https://marcofilho433.github.io/rendimento/index.html",
+      "path": "ActivityLink/",
+      "menuName": {
+        "pt-BR": "Rendimento de combustível",
+        "en": "Fuel economy"
+      }
+    }
+  ],
+  "files": {}
+}
