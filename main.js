@@ -156,15 +156,14 @@
     const used = new Set();
     tripsByDevice.forEach((vehicleTrips, deviceId) => {
       const records = (fuelByDevice.get(deviceId) || []).slice().sort((a, b) => Date.parse(a.dateTime) - Date.parse(b.dateTime));
-      vehicleTrips.forEach((trip) => {
-        const start = Date.parse(trip.start);
+      vehicleTrips.slice().sort((a, b) => Date.parse(a.stop || a.nextTripStart) - Date.parse(b.stop || b.nextTripStart)).forEach((trip) => {
         const stop = Date.parse(trip.stop || trip.nextTripStart);
         let bestIndex = -1;
         let bestDelta = Infinity;
         records.forEach((record, index) => {
           if (used.has(deviceId + ":" + index)) return;
           const time = Date.parse(record.dateTime);
-          if (!Number.isFinite(time) || !Number.isFinite(start) || !Number.isFinite(stop) || time < start - 60000 || time > stop + 6 * 3600000) return;
+          if (!Number.isFinite(time) || !Number.isFinite(stop) || Math.abs(time - stop) > 1000) return;
           const delta = Math.abs(time - stop);
           if (delta < bestDelta) { bestDelta = delta; bestIndex = index; }
         });
