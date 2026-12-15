@@ -13,7 +13,7 @@ export function dateWindow(from, to) {
 }
 const id = ref => typeof ref === 'object' ? ref?.id || '' : ref || '';
 export function matchRecords(trips, fuel, window, devices = [], levels = {}, includeEstimates = true) {
-  const index = new Map(), used = new Set(), rows = [], seen = new Set();
+  const index = new Map(), used = new Set(), rows = [], energyRows = [], seen = new Set();
   const capacities = new Map(devices.map(d => [d.id, tankCapacity(d)]));
   const points = Object.fromEntries(Object.entries(levels).map(([k,v]) => [k,prepareLevels(v)]));
   fuel.forEach((r,i) => {
@@ -23,7 +23,7 @@ export function matchRecords(trips, fuel, window, devices = [], levels = {}, inc
     if (!index.has(k)) index.set(k,[]);
     index.get(k).push({ record:r,time,i });
   });
-  const quality = { trips:0, measured:0, estimated:0, noDistance:0, noFuel:0, unmatched:0 };
+  const quality = { trips:0, measured:0, estimated:0, noDistance:0, noFuel:0, unmatched:0, electricOnly:0 };
   for (const trip of [...trips].sort((a,b) => Date.parse(a.stop)-Date.parse(b.stop))) {
     const time = Date.parse(trip.stop), deviceId = id(trip.device);
     if (!Number.isFinite(time) || time < window.start || time >= window.end || (trip.id && seen.has(trip.id))) continue;
@@ -38,18 +38,21 @@ export function matchRecords(trips, fuel, window, devices = [], levels = {}, inc
       }
     }
     if (best && delta<=1000) used.add(best.i); else best=null;
+    const energy = best?.record.totalEnergyUsedKwh, idleEnergy = best?.record.totalIdlingEnergyUsedKwh;
+    const hasEnergy = Number.isFinite(energy) && energy>0;
+    if (hasEnergy) energyRows.push({tripId:trip.id, deviceId, driverId:id(trip.driver)||'unknown', day:localDay(time), stop:trip.stop, km:trip.distance, kwh:energy, idleKwh:Number.isFinite(idleEnergy)&&idleEnergy>=0&&idleEnergy<=energy?idleEnergy:null});
     const levelEstimate = capacities.get(deviceId) && points[deviceId] ? estimateTripFuel(points[deviceId], capacities.get(deviceId), Date.parse(trip.start), time) : null;
     let liters=best?.record.totalFuelUsed, source='measured', idle=best?.record.totalIdlingFuelUsedL;
     if (!Number.isFinite(liters) || liters<=0) {
       const estimate = includeEstimates ? levelEstimate : null;
-      if (!estimate) { if (best) quality.noFuel++; else quality.unmatched++; continue; }
+      if (!estimate) { if (hasEnergy) quality.electricOnly++; else if (best) quality.noFuel++; else quality.unmatched++; continue; }
       liters=estimate.liters; source='estimated'; idle=null;
     }
     quality[source]++;
     rows.push({ tripId:trip.id, start:trip.start, stop:trip.stop, startPercent:levelEstimate?.startPercent ?? null, endPercent:levelEstimate?.endPercent ?? null, deviceId, driverId:id(trip.driver)||'unknown', day:localDay(time), km:trip.distance, liters, source,
       idle:Number.isFinite(idle) && idle>=0 && idle<=liters ? idle : null });
   }
-  return { rows, quality };
+  return { rows, energyRows, quality };
 }
 export function totals(rows) {
   const s={km:0,liters:0,trips:rows.length,idle:0,idleFuel:0,idleCount:0,estimated:0};

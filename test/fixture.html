@@ -3,12 +3,16 @@
 window.geotab={addin:{}};
 window.addEventListener('error',e=>{const p=document.createElement('p');p.id='fixture-error';p.textContent='Erro: '+e.message;document.body.appendChild(p);});
 const stop=new Date(Date.now()-86400000); const iso=n=>new Date(stop.getTime()+n*60000).toISOString();
-const devices=[{id:'d1',name:'Trator de teste',fuelTankCapacity:185},{id:'d2',name:'Veículo de teste',fuelTankCapacity:0}];
+const devices=[{id:'d1',name:'Trator de teste',fuelTankCapacity:185},{id:'d2',name:'Veículo de teste',fuelTankCapacity:0},{id:'ev',name:'Elétrico de teste'}];
 const trips=[{id:'t1',device:{id:'d1'},driver:{id:'u1'},start:iso(-20),stop:iso(-10),distance:10},
-{id:'t2',device:{id:'d2'},driver:{id:'u2'},start:iso(-40),stop:iso(-30),distance:20}];
-const fuel=[{id:'f2',device:{id:'d2'},dateTime:iso(-30),totalFuelUsed:5,totalIdlingFuelUsedL:1}];
+{id:'t2',device:{id:'d2'},driver:{id:'u2'},start:iso(-40),stop:iso(-30),distance:20},
+{id:'t3',device:{id:'ev'},driver:{id:'u1'},start:iso(-60),stop:iso(-45),distance:30}];
+const fuel=[{id:'f2',device:{id:'d2'},dateTime:iso(-30),totalFuelUsed:5,totalIdlingFuelUsedL:1},
+{id:'f3',device:{id:'ev'},dateTime:iso(-45),totalEnergyUsedKwh:6,totalIdlingEnergyUsedKwh:1}];
 const levels=[{dateTime:iso(-20),data:80},{dateTime:iso(-15),data:75},{dateTime:iso(-10),data:70}];
+const charges=[{id:'c1',device:{id:'ev'},startTime:iso(-80),energyConsumedKwh:12,chargeType:'AC',startStateOfCharge:30,endStateOfCharge:70,chargeIsEstimated:false}];
+const statuses=[{device:{id:'ev'},dateTime:iso(-5),realTimeRangeRemainingMeanKm:120,statusData:[{diagnostic:{id:'DiagnosticStateOfChargeId'},dateTime:iso(-5),data:70}]}];
 const api={multiCall(calls,ok){ok(calls.map(([m,p])=>p.typeName==='Device'?devices:p.typeName==='User'?[{id:'u1',firstName:'Ana'},{id:'u2',firstName:'Bruno'}]:p.typeName==='Trip'?trips:p.typeName==='FuelAndEnergyUsed'?fuel:[]));},
-call(m,p,ok){ok(p.typeName==='StatusData'?levels:devices);}};
+call(m,p,ok){ok(p.typeName==='StatusData'?levels:p.typeName==='ChargeEvent'?charges:p.typeName==='EVStatusInfo'?statuses:devices);}};
 document.addEventListener('DOMContentLoaded',()=>{const a=geotab.addin.fuelmanager();a.initialize(api,{},()=>a.focus(api,{}));});
 </script><script src="../app.js" defer></script></head><body><div id="fuel-root"></div></body></html>

@@ -31,3 +31,11 @@ Execute `npm ci`, `npm test` e `npm run build`. O build gera app.js e app.css. A
 ## Publicação
 
 O GitHub Pages publica a raiz da branch main. O arquivo manifest.json contém a configuração do Add-In. Atualize a configuração existente na base desejada para a URL versionada após a publicação.
+
+## Veículos elétricos
+
+Quando houver telemetria, o painel apresenta energia usada nas viagens, kWh/km, km/kWh, energia em marcha lenta e evolução diária. Os indicadores usam apenas viagens com distância e energia positiva associadas. Veículos híbridos podem aparecer nas análises de litros e de energia.
+
+As recargas usam ChargeEvent e mostram energia na interface do carregador, tipo, carga inicial e final e indicação de estimativa. Essa energia pode diferir da energia usada nas viagens por perdas e períodos diferentes. Filtros de motorista não se aplicam a recargas ou estado da bateria.
+
+A seção de bateria usa a última leitura disponível de EVStatusInfo, com horários e autonomia estimada. A leitura é atual e pode estar desatualizada em relação ao período escolhido.

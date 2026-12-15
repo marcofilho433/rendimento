@@ -1,3 +1,5 @@
+import { ElectricPanel } from './electricPanel.jsx';
+import { loadElectricExtras, batteryRows } from './electric.js';
 import { TankTrips } from './tankTrips.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -82,7 +84,7 @@ function App({api,pageState,register}) {
     let window;
     try{window=dateWindow(dateInput(range.from),dateInput(range.to));}catch(e){setError(e.message);setLoading(false);return;}
     loadRecords(api,window,dims.devices,p=>{if(id===request.current)setProgress(p);},()=>id!==request.current||!active.current)
-      .then(data=>{if(id===request.current)setRaw({...data,window});})
+      .then(async data=>{const electric=await loadElectricExtras(api,window,()=>id!==request.current||!active.current);if(id===request.current)setRaw({...data,electric,window});})
       .catch(e=>{if(id===request.current)setError('Falha na consulta: '+(e?.message||e));})
       .finally(()=>{if(id===request.current)setLoading(false);});
     return()=>{request.current++;};
@@ -114,6 +116,10 @@ function App({api,pageState,register}) {
     const last=pts.at(-1);const estimated=rows.filter(r=>r.deviceId===d.id&&r.source==='estimated').reduce((s,r)=>s+r.liters,0);
     return {id:d.id,name:d.name,capacity:tankCapacity(d),last,estimated,error:raw.levelErrors.includes(d.id)};
   }):[],[raw,dims.devices,deviceIds,groupIds,groupScope,rows]);
+  const electricScope=useMemo(()=>{if(!raw)return {charges:[],batteries:[],errors:[]};const allowed=new Set(dims.devices.map(d=>d.id).filter(id=>(!deviceIds.length||deviceIds.includes(id))&&(!groupIds.length||(groupScope||[]).includes(id))));
+    const charges=raw.electric.charges.filter(c=>allowed.has(c.device?.id)&&Date.parse(c.startTime)>=raw.window.start&&Date.parse(c.startTime)<raw.window.end);
+    return {charges,batteries:batteryRows(raw.electric.statuses).filter(b=>allowed.has(b.deviceId)),errors:raw.electric.errors};},[raw,dims.devices,deviceIds,groupIds,groupScope]);
+  const hasElectric=!!(scoped?.energyRows.length||electricScope.charges.length||electricScope.batteries.length); const showFuel=summary.trips>0||!hasElectric;
   const coverage=scoped?.quality.trips?summary.trips/scoped.quality.trips*100:null;
   const items=(arr)=>arr.map(x=>({id:x.id,name:x.name||nameOf(x)}));
   const update=(setter)=>values=>setter(values.map(v=>v.id));
@@ -131,11 +137,11 @@ function App({api,pageState,register}) {
     {error&&<Alert id="fuel-error" type="error" header="Consulta indisponível" text={error} isOpen/>}
     {dims.limited&&<Alert id="fuel-limit" type="warning" header="Filtros limitados" text="A lista de grupos, ativos ou usuários atingiu o limite de 5.000 registros." isOpen/>}
     {raw?.levelErrors.length>0&&<Alert id="fuel-level-error" type="warning" header="Leituras de tanque indisponíveis" text="Alguns ativos não retornaram leituras completas. A estimativa foi omitida para esses ativos." isOpen/>}
-    <section className="fuel-metrics" aria-label="Indicadores do período">
+    {showFuel&&<> <section className="fuel-metrics" aria-label="Indicadores do período">
       <Metric title="Rendimento ponderado" icon={IconChart} value={unit(summary.efficiency,2,'km/L')} description="Distância associada ÷ litros considerados."/>
       <Metric title="Distância considerada" icon={IconRoute} value={unit(summary.trips?summary.km:null,1,'km')} description="Somente viagens com consumo associado."/>
       <Metric title="Combustível considerado" icon={IconFuelGas} value={unit(summary.trips?summary.liters:null,1,'L')} description={fmt(summary.estimated)+' com consumo estimado.'}/>
-      <Metric title="Cobertura das viagens" icon={IconWarning} value={unit(coverage,1,'%')} description={scoped?fmt(summary.trips)+' de '+fmt(scoped.quality.trips)+' viagens.':'Aguardando dados.'}/>
+      <Metric title="Cobertura de combustível" icon={IconWarning} value={unit(coverage,1,'%')} description={scoped?fmt(summary.trips)+' de '+fmt(scoped.quality.trips)+' viagens com litros.':'Aguardando dados.'}/>
     </section>
     <section className="fuel-charts">
       <Card title="Evolução diária do rendimento" icon={IconChart} fullWidth autoHeight scrollableContent={false}><Card.Content><Trend days={days}/></Card.Content></Card>
@@ -147,10 +153,12 @@ function App({api,pageState,register}) {
         <p className="fuel-muted">{summary.idleCount&&summary.idleFuel>0?fmt(summary.idle/summary.idleFuel*100,1)+'% do combustível nas '+fmt(summary.idleCount)+' viagens com leitura de marcha lenta.':'Sem leitura de marcha lenta associada.'}</p>
       </Card.Content></Card>
       <Card title="Cobertura e qualidade" icon={IconWarning} fullWidth autoHeight scrollableContent={false}><Card.Content>
-        <div className="fuel-quality"><span>Medidas <strong>{fmt(scoped?.quality.measured)}</strong></span><span>Estimadas <strong>{fmt(scoped?.quality.estimated)}</strong></span><span>Sem consumo <strong>{fmt(scoped?.quality.noFuel)}</strong></span><span>Sem correspondência <strong>{fmt(scoped?.quality.unmatched)}</strong></span><span>Sem distância <strong>{fmt(scoped?.quality.noDistance)}</strong></span></div>
+        <div className="fuel-quality"><span>Medidas <strong>{fmt(scoped?.quality.measured)}</strong></span><span>Estimadas <strong>{fmt(scoped?.quality.estimated)}</strong></span><span>Sem consumo <strong>{fmt(scoped?.quality.noFuel)}</strong></span><span>Sem correspondência <strong>{fmt(scoped?.quality.unmatched)}</strong></span><span>Sem distância <strong>{fmt(scoped?.quality.noDistance)}</strong></span><span>Somente elétricas <strong>{fmt(scoped?.quality.electricOnly)}</strong></span></div>
       </Card.Content></Card>
     </section>
-    <section><h2>Nível dos tanques</h2><p className="fuel-muted">Última leitura no período. Litros estimados pela porcentagem e capacidade cadastrada.</p>
+    </>}
+    {raw&&<ElectricPanel rows={scoped?.energyRows||[]} charges={electricScope.charges} batteries={electricScope.batteries} errors={electricScope.errors} window={raw.window} deviceName={id=>devices.get(id)?.name||id} driverName={id=>id==='unknown'?'Não identificado':nameOf(users.get(id))}/>}
+    {(showFuel||tanks.length>0)&&<> <section><h2>Nível dos tanques</h2><p className="fuel-muted">Última leitura no período. Litros estimados pela porcentagem e capacidade cadastrada.</p>
       {raw&&!tanks.length&&<p className="fuel-muted">Nenhum ativo com capacidade de tanque cadastrada nos filtros selecionados.</p>}<div className="fuel-tanks">{tanks.map(t=><Card key={t.id} title={t.name} icon={IconFuelGas} fullWidth autoHeight scrollableContent={false}><Card.Content>
         <strong className="fuel-metric-value">{t.last?unit(t.capacity*t.last.percent/100,1,'L'):'Sem dados'}</strong>
         {t.last&&<div className="fuel-tank-track"><i style={{width:t.last.percent+'%'}}/></div>}
@@ -159,8 +167,10 @@ function App({api,pageState,register}) {
       </Card.Content></Card>)}</div>
     </section>
     <section><TankTrips rows={rows.filter(r=>tankCapacity(devices.get(r.deviceId))).map(r=>({...r,id:r.tripId,deviceName:devices.get(r.deviceId)?.name||r.deviceId,driverName:r.driverId==='unknown'?'Não identificado':nameOf(users.get(r.driverId))}))}/></section>
-    <section><h2>Rendimento por motorista</h2><Results name="rendimento-drivers" rows={driverRows} asset={false}/></section>
+    </>}
+    {showFuel&&<> <section><h2>Rendimento por motorista</h2><Results name="rendimento-drivers" rows={driverRows} asset={false}/></section>
     <section><h2>Rendimento por motorista e ativo</h2><Results name="rendimento-assets" rows={assetRows} asset/></section>
+    </>}
     <footer className="fuel-muted">Perigo de baixo rendimento exige 3 viagens. Alto abaixo de 80% da média, médio de 80% a menos de 100%, baixo a partir da média. A comparação por ativo usa a média do próprio ativo. Estimativas de tanque usam interpolação com leituras até 10 minutos dos limites, descartando aumentos superiores a 5 pontos percentuais e lacunas acima de 20 minutos. Variações do sensor podem afetar o cálculo.</footer>
   </main>;
 }

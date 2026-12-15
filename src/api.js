@@ -1,6 +1,6 @@
 import { tankCapacity } from './tank.js';
 const DAY=86400000;
-const fields={Trip:['id','device','driver','start','stop','distance'],FuelAndEnergyUsed:['id','device','dateTime','totalFuelUsed','totalIdlingFuelUsedL']};
+const fields={Trip:['id','device','driver','start','stop','distance'],FuelAndEnergyUsed:['id','device','dateTime','totalFuelUsed','totalIdlingFuelUsedL','totalEnergyUsedKwh','totalIdlingEnergyUsedKwh']};
 function call(api,method,params) { return new Promise((resolve,reject)=>api.call(method,params,resolve,reject)); }
 function multi(api,calls) { return new Promise((resolve,reject)=>api.multiCall(calls,resolve,reject)); }
 export async function dimensions(api,pageState) {
