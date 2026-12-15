@@ -1,6 +1,0 @@
-@import '@geotab/zenith/dist/index.css';
-
-.fuel-risk-note { color: var(--fuel-muted); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
-.fuel-table-wrap { overflow: visible; border: 0; background: transparent; }
-.fuel-table-wrap table { width: 100%; border-collapse: separate; }
-.fuel-table-wrap th, .fuel-table-wrap td { text-transform: none; letter-spacing: normal; font-size: inherit; }

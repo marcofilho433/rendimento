@@ -1,31 +1,33 @@
-# Add-in de rendimento de combustível
+# Painel de rendimento de combustível
 
-Painel externo do MyGeotab com filtros de período, grupo, ativo e motorista. Apresenta rendimento por motorista e por motorista e ativo.
+Add-In do MyGeotab com filtros de período, grupo, ativo e motorista. A interface utiliza componentes Zenith 3.19.2 para cartões, filtros, alertas, tabelas e indicadores de perigo.
 
-## Dados e cálculo
+## Indicadores
 
-- Usa a API autenticada do MyGeotab, sem armazenar credenciais.
-- Consulta Trip e FuelAndEnergyUsed e associa os registros do mesmo ativo por horário de término, com tolerância de um segundo.
-- Rendimento é a soma da distância em km dividida pela soma dos litros. Registros sem correspondência são excluídos e a cobertura é exibida.
-- A consulta limita o período a 93 dias e solicita até 25.000 registros por entidade. O painel avisa quando esse limite é atingido.
+- Rendimento ponderado em km/L, distância e litros associados às viagens.
+- Cobertura das viagens, contagem de medições, estimativas e registros excluídos.
+- Evolução diária, distância por ativo e combustível em marcha lenta quando disponível.
+- Nível do tanque por ativo, com a última leitura do período e o volume estimado.
+- Tabelas por motorista e por motorista/ativo com ordenação e seleção de colunas.
 
-## Tabelas
+## Consumo e nível do tanque
 
-Os cabeçalhos permitem ordenar em ambas as direções. A engrenagem permite exibir ou ocultar colunas. As tabelas usam Table e Pill do Zenith 3.19.2.
+A medição de FuelAndEnergyUsed tem prioridade. A associação usa o ativo e o horário de término da viagem, com tolerância de um segundo. O período considera o término das viagens no fuso de São Paulo.
 
-O perigo indica atenção ao baixo rendimento em relação à média ponderada da consulta. A média considera os filtros de período, grupo e ativo antes do filtro de motorista.
+Quando não há consumo positivo e a opção de estimativas está habilitada, o painel consulta DiagnosticFuelLevelId e a capacidade cadastrada no ativo. A queda percentual é convertida em litros pela fórmula capacidade × queda percentual ÷ 100.
 
-- Alto abaixo de 80% da média.
-- Médio de 80% até menos de 100%.
-- Baixo a partir de 100%.
-- Sem dados quando há menos de três viagens associadas ou falta uma média válida.
+Os níveis nos limites da viagem são interpolados entre leituras a até 10 minutos de cada limite. A estimativa é descartada quando há aumento superior a 5 pontos percentuais, lacunas acima de 20 minutos ou queda inexistente. A precisão depende do sensor. Abastecimentos menores e oscilações podem afetar a estimativa.
 
-A classificação é uma referência operacional relativa. Diferenças de veículo, rota e carga podem afetar a comparação.
+A média usa a soma da distância dividida pela soma dos litros considerados. As estimativas entram na média quando habilitadas e são identificadas na cobertura e nas tabelas. O usuário pode desabilitá-las para consultar apenas medições diretas. O combustível em marcha lenta utiliza apenas registros com esse dado.
+
+## Classificação
+
+O perigo representa atenção ao baixo rendimento. A classificação exige três viagens e compara com a média ponderada no escopo de período, grupo e ativo. Nas linhas por ativo, a referência é a média do próprio ativo. Alto abaixo de 80% da média, médio de 80% a menos de 100%, baixo a partir da média.
 
 ## Desenvolvimento
 
-Execute `npm ci`, `npm test` e `npm run build`. O build gera tables.js e tables.css, publicados junto aos demais arquivos.
+Execute `npm ci`, `npm test` e `npm run build`. O build gera app.js e app.css. A aplicação consulta a API autenticada do MyGeotab, sem guardar credenciais.
 
-## Instalação
+## Publicação
 
-O banco é definido pela instalação no MyGeotab. O manifesto em manifest.json aponta para a página pública do GitHub Pages. Em Configurações do sistema, na aba Add-Ins, atualize a configuração e salve.
+O GitHub Pages publica a raiz da branch main. O arquivo manifest.json contém a configuração do Add-In. Atualize a configuração existente na base desejada para a URL versionada após a publicação.
