@@ -2,6 +2,10 @@
 
 Add-In do MyGeotab com filtros de período, grupo, ativo e motorista. A interface utiliza componentes Zenith 3.19.2 para cartões, filtros, alertas, tabelas e indicadores de perigo.
 
+## Navegação
+
+A aba Principal abre com a tabela por motorista. Combustão reúne indicadores em litros e dados do tanque. Elétricos reúne consumo em kWh, recargas e bateria. Os filtros de período, grupo, ativo e motorista são compartilhados. Recargas e bateria não são atribuídas ao motorista.
+
 ## Indicadores
 
 - Rendimento ponderado em km/L, distância e litros associados às viagens.

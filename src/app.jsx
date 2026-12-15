@@ -1,10 +1,12 @@
+import { DriverOverview } from './driverOverview.jsx';
+import { driverOverview } from './driverOverview.js';
 import { ElectricPanel } from './electricPanel.jsx';
 import { loadElectricExtras, batteryRows } from './electric.js';
 import { TankTrips } from './tankTrips.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Alert, Button, Card, Checkbox, ColumnSortDirection, DateRange, Dropdown, GET_LAST_THIRTY_DAYS_OPTION,
-  IconChart, IconClock, IconFuelGas, IconRoute, IconTruck, IconWarning, LanguageProvider, Pill, Table, UserFormatProvider, getSortableValue } from '@geotab/zenith';
+  IconBatteryMedium, IconChart, IconClock, IconFuelGas, IconRoute, IconTruck, IconWarning, LanguageProvider, Pill, Table, Tabs, UserFormatProvider, getSortableValue } from '@geotab/zenith';
 import './app.css';
 import { dateInput, dateWindow, localDay, matchRecords, totals, groupRows, getRisk, TIME_ZONE } from './analytics.js';
 import { dimensions, groupDevices, loadRecords } from './api.js';
@@ -70,6 +72,7 @@ function Results({name,rows,asset}) {
 function App({api,pageState,register}) {
   const preset=GET_LAST_THIRTY_DAYS_OPTION();
   const initial={label:preset.label,...preset.getRange()};
+  const [activeTab,setActiveTab]=useState('fuel-tab-main');
   const [range,setRange]=useState(initial),[dims,setDims]=useState({groups:[],devices:[],users:[]});
   const [groupIds,setGroupIds]=useState([]),[deviceIds,setDeviceIds]=useState([]),[driverIds,setDriverIds]=useState([]);
   const [groupScope,setGroupScope]=useState(null),[includeEstimates,setIncludeEstimates]=useState(true);
@@ -119,25 +122,31 @@ function App({api,pageState,register}) {
   const electricScope=useMemo(()=>{if(!raw)return {charges:[],batteries:[],errors:[]};const allowed=new Set(dims.devices.map(d=>d.id).filter(id=>(!deviceIds.length||deviceIds.includes(id))&&(!groupIds.length||(groupScope||[]).includes(id))));
     const charges=raw.electric.charges.filter(c=>allowed.has(c.device?.id)&&Date.parse(c.startTime)>=raw.window.start&&Date.parse(c.startTime)<raw.window.end);
     return {charges,batteries:batteryRows(raw.electric.statuses).filter(b=>allowed.has(b.deviceId)),errors:raw.electric.errors};},[raw,dims.devices,deviceIds,groupIds,groupScope]);
-  const hasElectric=!!(scoped?.energyRows.length||electricScope.charges.length||electricScope.batteries.length); const showFuel=summary.trips>0||!hasElectric;
+  const overview=useMemo(()=>driverOverview(scoped?.rows||[],scoped?.energyRows||[]),[scoped]);
   const coverage=scoped?.quality.trips?summary.trips/scoped.quality.trips*100:null;
   const items=(arr)=>arr.map(x=>({id:x.id,name:x.name||nameOf(x)}));
   const update=(setter)=>values=>setter(values.map(v=>v.id));
   const changeRange=r=>{if(r?.from&&r?.to)setRange(r);};
   return <main className="fuel-dashboard">
-    <header className="fuel-header"><div><h1>Rendimento de combustível</h1><p className="fuel-muted">Consumo, cobertura e nível do tanque por viagem</p></div><Button onClick={()=>setRevision(v=>v+1)} disabled={loading}>Atualizar</Button></header>
+    <header className="fuel-header"><div><h1>Rendimento de combustível</h1><p className="fuel-muted">Rendimento por motorista, combustão e energia elétrica</p></div><Button onClick={()=>setRevision(v=>v+1)} disabled={loading}>Atualizar</Button></header>
+    <Tabs tabs={[{id:'fuel-tab-main',name:'Principal',icon:IconChart},{id:'fuel-tab-combustion',name:'Combustão',icon:IconFuelGas},{id:'fuel-tab-electric',name:'Elétricos',icon:IconBatteryMedium}]} activeTabId={activeTab} onTabChange={setActiveTab}/>
     <section className="fuel-filters" aria-label="Filtros">
       <DateRange id="fuel-period" name="periodo" value={range} defaultValue={initial} options={options} hasApplyButton onChange={changeRange}/>
       <Dropdown {...dropdown} id="fuel-groups" name="grupos" filterName="Grupos" placeholder="Todos os grupos" dataItems={items(dims.groups)} value={groupIds} onChange={update(setGroupIds)}/>
       <Dropdown {...dropdown} id="fuel-devices" name="ativos" filterName="Ativos" placeholder="Todos os ativos" dataItems={items(dims.devices.filter(d=>!groupIds.length||(groupScope||[]).includes(d.id)))} value={deviceIds} onChange={update(setDeviceIds)}/>
       <Dropdown {...dropdown} id="fuel-drivers" name="motoristas" filterName="Motoristas" placeholder="Todos os motoristas" dataItems={items(dims.users).map(x=>({...x,name:nameOf(users.get(x.id))}))} value={driverIds} onChange={update(setDriverIds)}/>
     </section>
-    <div className="fuel-options"><Checkbox checked={includeEstimates} onChange={e=>setIncludeEstimates(e.target.checked)} title="Incluir estimativas pelo nível do tanque"/><span>Estimativas usam a queda do nível e a capacidade cadastrada.</span></div>
+    {activeTab!=='fuel-tab-electric'&&<div className="fuel-options"><Checkbox checked={includeEstimates} onChange={e=>setIncludeEstimates(e.target.checked)} title="Incluir estimativas pelo nível do tanque"/><span>Estimativas usam a queda do nível e a capacidade cadastrada.</span></div>}
     {loading&&<p role="status" className="fuel-muted">Consultando dados do MyGeotab… {progress}%</p>}
     {error&&<Alert id="fuel-error" type="error" header="Consulta indisponível" text={error} isOpen/>}
     {dims.limited&&<Alert id="fuel-limit" type="warning" header="Filtros limitados" text="A lista de grupos, ativos ou usuários atingiu o limite de 5.000 registros." isOpen/>}
     {raw?.levelErrors.length>0&&<Alert id="fuel-level-error" type="warning" header="Leituras de tanque indisponíveis" text="Alguns ativos não retornaram leituras completas. A estimativa foi omitida para esses ativos." isOpen/>}
-    {showFuel&&<> <section className="fuel-metrics" aria-label="Indicadores do período">
+    <div id="panel-fuel-tab-main" role="tabpanel" aria-labelledby="fuel-tab-main" hidden={activeTab!=='fuel-tab-main'}>
+      {activeTab==='fuel-tab-main'&&<DriverOverview rows={overview} driverName={id=>id==='unknown'?'Não identificado':nameOf(users.get(id))}/>}
+    </div>
+    <div id="panel-fuel-tab-combustion" role="tabpanel" aria-labelledby="fuel-tab-combustion" hidden={activeTab!=='fuel-tab-combustion'}>
+      {activeTab==='fuel-tab-combustion'&&<>
+    <section className="fuel-metrics" aria-label="Indicadores do período">
       <Metric title="Rendimento ponderado" icon={IconChart} value={unit(summary.efficiency,2,'km/L')} description="Distância associada ÷ litros considerados."/>
       <Metric title="Distância considerada" icon={IconRoute} value={unit(summary.trips?summary.km:null,1,'km')} description="Somente viagens com consumo associado."/>
       <Metric title="Combustível considerado" icon={IconFuelGas} value={unit(summary.trips?summary.liters:null,1,'L')} description={fmt(summary.estimated)+' com consumo estimado.'}/>
@@ -156,9 +165,7 @@ function App({api,pageState,register}) {
         <div className="fuel-quality"><span>Medidas <strong>{fmt(scoped?.quality.measured)}</strong></span><span>Estimadas <strong>{fmt(scoped?.quality.estimated)}</strong></span><span>Sem consumo <strong>{fmt(scoped?.quality.noFuel)}</strong></span><span>Sem correspondência <strong>{fmt(scoped?.quality.unmatched)}</strong></span><span>Sem distância <strong>{fmt(scoped?.quality.noDistance)}</strong></span><span>Somente elétricas <strong>{fmt(scoped?.quality.electricOnly)}</strong></span></div>
       </Card.Content></Card>
     </section>
-    </>}
-    {raw&&<ElectricPanel rows={scoped?.energyRows||[]} charges={electricScope.charges} batteries={electricScope.batteries} errors={electricScope.errors} window={raw.window} deviceName={id=>devices.get(id)?.name||id} driverName={id=>id==='unknown'?'Não identificado':nameOf(users.get(id))}/>}
-    {(showFuel||tanks.length>0)&&<> <section><h2>Nível dos tanques</h2><p className="fuel-muted">Última leitura no período. Litros estimados pela porcentagem e capacidade cadastrada.</p>
+    <section><h2>Nível dos tanques</h2><p className="fuel-muted">Última leitura no período. Litros estimados pela porcentagem e capacidade cadastrada.</p>
       {raw&&!tanks.length&&<p className="fuel-muted">Nenhum ativo com capacidade de tanque cadastrada nos filtros selecionados.</p>}<div className="fuel-tanks">{tanks.map(t=><Card key={t.id} title={t.name} icon={IconFuelGas} fullWidth autoHeight scrollableContent={false}><Card.Content>
         <strong className="fuel-metric-value">{t.last?unit(t.capacity*t.last.percent/100,1,'L'):'Sem dados'}</strong>
         {t.last&&<div className="fuel-tank-track"><i style={{width:t.last.percent+'%'}}/></div>}
@@ -167,11 +174,15 @@ function App({api,pageState,register}) {
       </Card.Content></Card>)}</div>
     </section>
     <section><TankTrips rows={rows.filter(r=>tankCapacity(devices.get(r.deviceId))).map(r=>({...r,id:r.tripId,deviceName:devices.get(r.deviceId)?.name||r.deviceId,driverName:r.driverId==='unknown'?'Não identificado':nameOf(users.get(r.driverId))}))}/></section>
-    </>}
-    {showFuel&&<> <section><h2>Rendimento por motorista</h2><Results name="rendimento-drivers" rows={driverRows} asset={false}/></section>
+    <section><h2>Rendimento por motorista</h2><Results name="rendimento-drivers" rows={driverRows} asset={false}/></section>
     <section><h2>Rendimento por motorista e ativo</h2><Results name="rendimento-assets" rows={assetRows} asset/></section>
-    </>}
     <footer className="fuel-muted">Perigo de baixo rendimento exige 3 viagens. Alto abaixo de 80% da média, médio de 80% a menos de 100%, baixo a partir da média. A comparação por ativo usa a média do próprio ativo. Estimativas de tanque usam interpolação com leituras até 10 minutos dos limites, descartando aumentos superiores a 5 pontos percentuais e lacunas acima de 20 minutos. Variações do sensor podem afetar o cálculo.</footer>
+
+      </>}
+    </div>
+    <div id="panel-fuel-tab-electric" role="tabpanel" aria-labelledby="fuel-tab-electric" hidden={activeTab!=='fuel-tab-electric'}>
+      {activeTab==='fuel-tab-electric'&&(raw?<ElectricPanel rows={scoped?.energyRows||[]} charges={electricScope.charges} batteries={electricScope.batteries} errors={electricScope.errors} window={raw.window} deviceName={id=>devices.get(id)?.name||id} driverName={id=>id==='unknown'?'Não identificado':nameOf(users.get(id))}/>:<p className="fuel-muted">Aguardando dados elétricos.</p>)}
+    </div>
   </main>;
 }
 

@@ -15,4 +15,19 @@ const statuses=[{device:{id:'ev'},dateTime:iso(-5),realTimeRangeRemainingMeanKm:
 const api={multiCall(calls,ok){ok(calls.map(([m,p])=>p.typeName==='Device'?devices:p.typeName==='User'?[{id:'u1',firstName:'Ana'},{id:'u2',firstName:'Bruno'}]:p.typeName==='Trip'?trips:p.typeName==='FuelAndEnergyUsed'?fuel:[]));},
 call(m,p,ok){ok(p.typeName==='StatusData'?levels:p.typeName==='ChargeEvent'?charges:p.typeName==='EVStatusInfo'?statuses:devices);}};
 document.addEventListener('DOMContentLoaded',()=>{const a=geotab.addin.fuelmanager();a.initialize(api,{},()=>a.focus(api,{}));});
-</script><script src="../app.js" defer></script></head><body><div id="fuel-root"></div></body></html>
+</script><script src="../app.js" defer></script></head><body><div id="fuel-root"></div><script>
+if(new URLSearchParams(location.search).has('tabs')) {
+  const wait=()=>new Promise(r=>setTimeout(r,200));
+  window.addEventListener('load',async()=>{
+    for(let i=0;i<30&&!document.querySelector('#panel-fuel-tab-main tbody tr');i++)await wait();
+    const main=document.querySelector('#panel-fuel-tab-main')?.textContent.includes('Ana');
+    document.getElementById('fuel-tab-combustion')?.click();await wait();
+    const combustion=document.querySelector('#panel-fuel-tab-combustion:not([hidden])')?.textContent.includes('Rendimento ponderado');
+    document.getElementById('fuel-tab-electric')?.click();await wait();
+    const electric=document.querySelector('#panel-fuel-tab-electric:not([hidden])')?.textContent.includes('Consumo elétrico diário');
+    document.getElementById('fuel-tab-main')?.click();await wait();
+    const back=!!document.querySelector('#panel-fuel-tab-main:not([hidden])');
+    document.body.dataset.tabCheck=[main,combustion,electric,back].join(',');
+  });
+}
+</script></body></html>
