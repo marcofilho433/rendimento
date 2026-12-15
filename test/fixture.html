@@ -10,7 +10,7 @@ const trips=[{id:'t1',device:{id:'d1'},driver:{id:'u1'},start:iso(-20),stop:iso(
 const fuel=[{id:'f2',device:{id:'d2'},dateTime:iso(-30),totalFuelUsed:5,totalIdlingFuelUsedL:1},
 {id:'f3',device:{id:'ev'},dateTime:iso(-45),totalEnergyUsedKwh:6,totalIdlingEnergyUsedKwh:1}];
 const levels=[{dateTime:iso(-20),data:80},{dateTime:iso(-15),data:75},{dateTime:iso(-10),data:70}];
-const charges=[{id:'c1',device:{id:'ev'},startTime:iso(-80),energyConsumedKwh:12,chargeType:'AC',startStateOfCharge:30,endStateOfCharge:70,chargeIsEstimated:false}];
+const charges=[{id:'c1',device:{id:'ev'},startTime:iso(-80),energyConsumedKwh:12,chargeType:'AC',startStateOfCharge:30,endStateOfCharge:70,chargeIsEstimated:false},{id:'c2',device:{id:'ev'},startTime:iso(-100),energyConsumedKwh:8,chargeType:'DC',chargeIsEstimated:true}];
 const statuses=[{device:{id:'ev'},dateTime:iso(-5),realTimeRangeRemainingMeanKm:120,statusData:[{diagnostic:{id:'DiagnosticStateOfChargeId'},dateTime:iso(-5),data:70}]}];
 const api={multiCall(calls,ok){ok(calls.map(([m,p])=>p.typeName==='Device'?devices:p.typeName==='User'?[{id:'u1',firstName:'Ana'},{id:'u2',firstName:'Bruno'}]:p.typeName==='Trip'?trips:p.typeName==='FuelAndEnergyUsed'?fuel:[]));},
 call(m,p,ok){ok(p.typeName==='StatusData'?levels:p.typeName==='ChargeEvent'?charges:p.typeName==='EVStatusInfo'?statuses:devices);}};
@@ -25,6 +25,13 @@ if(new URLSearchParams(location.search).has('tabs')) {
     const combustion=document.querySelector('#panel-fuel-tab-combustion:not([hidden])')?.textContent.includes('Rendimento ponderado');
     document.getElementById('fuel-tab-electric')?.click();await wait();
     const electric=document.querySelector('#panel-fuel-tab-electric:not([hidden])')?.textContent.includes('Consumo elétrico diário');
+    const panel=document.querySelector('#panel-fuel-tab-electric');
+    const expand=panel?.querySelector('.zen-nested-button__button');
+    expand?.click();await wait();
+    document.body.dataset.nestedCheck=String(!!expand && panel.querySelectorAll('tbody tr').length>=3);
+    const cards=[...panel.querySelectorAll('.fuel-metric-card')];
+    const heights=cards.map(c=>Math.round(c.getBoundingClientRect().height));
+    document.body.dataset.cardCheck=JSON.stringify(heights);
     document.getElementById('fuel-tab-main')?.click();await wait();
     const back=!!document.querySelector('#panel-fuel-tab-main:not([hidden])');
     document.body.dataset.tabCheck=[main,combustion,electric,back].join(',');

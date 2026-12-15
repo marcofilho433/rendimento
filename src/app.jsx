@@ -20,7 +20,7 @@ const options=['Today','Yesterday','ThisWeek','LastWeek','ThisMonth','LastMonth'
 const dropdown={hasApplyButton:true,searchField:true,selectAllButton:true,showCounterPill:true,showSelection:false,errorHandler:()=>{}};
 function Risk({level}) { const [label,type]=risks[level]||risks.unknown;return <Pill type={type} tooltip="Comparação de rendimento com a média ponderada. Exige três viagens.">{label}</Pill>; }
 function Metric({title,icon:Icon,value,description}) {
-  return <Card title={title} icon={Icon} fullWidth autoHeight scrollableContent={false}><Card.Content>
+  return <Card title={title} icon={Icon} className="fuel-metric-card" fullWidth fullHeight scrollableContent={false}><Card.Content>
     <strong className="fuel-metric-value">{value}</strong><p className="fuel-muted">{description}</p>
   </Card.Content></Card>;
 }

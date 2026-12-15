@@ -6,3 +6,11 @@ html,body{margin:0;font-family:'Segoe UI',Arial,sans-serif}button,input,select{f
 @media(max-width:850px){.fuel-charts{grid-template-columns:1fr}.fuel-dashboard{padding:14px}}@media(max-width:500px){.fuel-metrics,.fuel-tanks{grid-template-columns:1fr 1fr}.fuel-header{flex-wrap:wrap}.fuel-dashboard{gap:14px}}
 
 .fuel-electric{display:grid;gap:12px;border-top:1px solid #dce3e9;padding-top:20px}.fuel-electric h2{margin-bottom:0}
+
+/* Grade dos indicadores com cartões de altura uniforme. */
+.fuel-dashboard .fuel-metrics{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:16px}
+.fuel-dashboard .fuel-metric-card{min-width:0;height:100%}
+.fuel-dashboard .fuel-metric-card .zen-card__content{overflow:visible}
+@media(max-width:1050px){.fuel-dashboard .fuel-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.fuel-dashboard .fuel-metrics{grid-template-columns:minmax(0,1fr)}}
+.fuel-dashboard .fuel-charts > *{min-width:0;height:100%}

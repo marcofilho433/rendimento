@@ -1,3 +1,4 @@
+import { ChargeTable } from './chargeTable.jsx';
 import React, { useMemo, useState } from 'react';
 import { Alert, Card, ColumnSortDirection, IconBatteryMedium, IconChart, IconClock, IconLightning, Pill, Table, getSortableValue } from '@geotab/zenith';
 import { groupEnergy, energyTotals, chargeSummary } from './electric.js';
@@ -6,7 +7,7 @@ const fmt=(n,d=2)=>Number.isFinite(n)?new Intl.NumberFormat('pt-BR',{minimumFrac
 const unit=(n,d,u)=>Number.isFinite(n)?fmt(n,d)+' '+u:'Sem dados';
 const date=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:TIME_ZONE}):'Sem dados';
 function Metric({title,icon:Icon,value,detail}) {
-  return <Card title={title} icon={Icon} fullWidth autoHeight scrollableContent={false}><Card.Content>
+  return <Card title={title} icon={Icon} className="fuel-metric-card" fullWidth fullHeight scrollableContent={false}><Card.Content>
     <strong className="fuel-metric-value">{value}</strong><p className="fuel-muted">{detail}</p>
   </Card.Content></Card>;
 }
@@ -36,7 +37,6 @@ export function ElectricPanel({rows,charges,batteries,window,errors,deviceName,d
   const total=energyTotals(rows), charge=chargeSummary(charges);
   const grouped=groupEnergy(rows,['deviceId','driverId']).map(r=>({...r,id:JSON.stringify([r.deviceId,r.driverId]),asset:deviceName(r.deviceId),driver:driverName(r.driverId)}));
   const battery=batteries.map(r=>({...r,id:r.deviceId,asset:deviceName(r.deviceId)}));
-  const chargeRows=charges.map(r=>({...r,asset:deviceName(r.device?.id)})).sort((a,b)=>Date.parse(b.startTime)-Date.parse(a.startTime)).slice(0,250);
   const energyColumns=[
     {id:'asset',title:'Ativo',alwaysVisible:true,columnComponent:{render:r=>r.asset}},
     {id:'driver',title:'Motorista',columnComponent:{render:r=>r.driver}},
@@ -53,15 +53,6 @@ export function ElectricPanel({rows,charges,batteries,window,errors,deviceName,d
     {id:'socTime',title:'Leitura da carga',columnComponent:{render:r=>date(r.socTime)}},
     {id:'range',title:'Autonomia estimada',columnComponent:{render:r=>unit(r.range,1,'km')}},
     {id:'rangeTime',title:'Atualização da autonomia',columnComponent:{render:r=>date(r.rangeTime)}}
-  ];
-  const chargeColumns=[
-    {id:'startTime',title:'Início',columnComponent:{render:r=>date(r.startTime)}},
-    {id:'asset',title:'Ativo',columnComponent:{render:r=>r.asset}},
-    {id:'chargeType',title:'Tipo',columnComponent:{render:r=>r.chargeType||'Sem dados'}},
-    {id:'energyConsumedKwh',title:'Energia na recarga',columnComponent:{render:r=>unit(r.energyConsumedKwh,2,'kWh')}},
-    {id:'startStateOfCharge',title:'Carga inicial',columnComponent:{render:r=>unit(r.startStateOfCharge,1,'%')}},
-    {id:'endStateOfCharge',title:'Carga final',columnComponent:{render:r=>unit(r.endStateOfCharge,1,'%')}},
-    {id:'chargeIsEstimated',title:'Origem',columnComponent:{render:r=><Pill type={r.chargeIsEstimated?'warning':'default'}>{r.chargeIsEstimated?'Estimada':r.chargeIsEstimated===false?'Medida':'Sem dados'}</Pill>}}
   ];
   if(!rows.length&&!charges.length&&!battery.length&&!errors.length)return <section><h2>Veículos elétricos</h2><p className="fuel-muted">Sem telemetria elétrica disponível nos filtros selecionados.</p></section>;
   return <section className="fuel-electric" aria-label="Veículos elétricos">
@@ -91,9 +82,6 @@ export function ElectricPanel({rows,charges,batteries,window,errors,deviceName,d
       <p className="fuel-muted">Últimas informações disponíveis, com horário da leitura. Independem do período e do motorista.</p>
       <DataTable name="rendimento-baterias" columns={batteryColumns} rows={battery} sortValue={(r,k)=>k.endsWith('Time')?Date.parse(r[k])||0:r[k]}/>
     </Card.Content></Card>}
-    {chargeRows.length>0&&<Card title="Sessões de recarga" icon={IconLightning} fullWidth autoHeight scrollableContent={false}><Card.Content>
-      <p className="fuel-muted">{fmt(charges.length,0)} sessões{charges.length>250?' · exibindo as 250 mais recentes':''}.</p>
-      <DataTable name="rendimento-recargas" columns={chargeColumns} rows={chargeRows} sortValue={(r,k)=>k==='startTime'?Date.parse(r[k])||0:r[k]}/>
-    </Card.Content></Card>}
+    <ChargeTable charges={charges} deviceName={deviceName}/>
   </section>;
 }
