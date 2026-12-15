@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const { getRisk } = window.FuelTables;
   const byId = (id) => document.getElementById(id);
   const state = { api: null, pageState: null, groups: [], devices: [], groupDevices: null, groupDeviceGroupId: null, users: [], trips: [], fuel: [], focused: false, request: 0 };
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -188,14 +189,10 @@
     });
     return Array.from(result.values()).sort((a, b) => (b.km / b.liters) - (a.km / a.liters));
   }
-  function renderRows(target, rows, columns, emptyLabel) {
-    if (!rows.length) { target.innerHTML = '<tr><td colspan="' + columns.length + '" class="fuel-empty">' + esc(emptyLabel) + "</td></tr>"; return; }
-    target.innerHTML = rows.map((row) => "<tr>" + columns.map((column) => '<td class="' + (column.className || "") + '">' + column.render(row) + "</td>").join("") + "</tr>").join("");
-  }
   function clearReport() {
     ["kpi-efficiency", "kpi-distance", "kpi-fuel", "kpi-coverage", "driver-count", "asset-count"].forEach((id) => { byId(id).textContent = "—"; });
-    renderRows(byId("driver-rows"), [], [1, 2, 3, 4, 5], "Nenhum dado disponível.");
-    renderRows(byId("asset-rows"), [], [1, 2, 3, 4, 5], "Nenhum dado disponível.");
+    window.FuelTables.render("driver-rows", [], false);
+    window.FuelTables.render("asset-rows", [], true);
   }
   function renderReport() {
     const availableTrips = filteredTrips();
@@ -215,21 +212,16 @@
     byId("kpi-coverage").textContent = result.rows.length.toLocaleString("pt-BR") + " / " + result.trips.toLocaleString("pt-BR");
     byId("driver-count").textContent = drivers.length + " motoristas";
     byId("asset-count").textContent = assets.length + " combinações";
-    renderRows(byId("driver-rows"), drivers, [
-      { render: (row) => esc(userName(row.driverId)) },
-      { className: "numeric", render: (row) => fmt(row.km, 1) + " km" },
-      { className: "numeric", render: (row) => fmt(row.liters, 1) + " L" },
-      { className: "numeric fuel-efficiency", render: (row) => fmt(row.km / row.liters, 2) + " km/L" },
-      { className: "numeric", render: (row) => row.trips.toLocaleString("pt-BR") }
-    ], "Sem viagens com dados de combustível no período.");
     const deviceNames = new Map(state.devices.map((device) => [device.id, device.name || device.id]));
-    renderRows(byId("asset-rows"), assets, [
-      { render: (row) => esc(userName(row.driverId)) },
-      { render: (row) => esc(deviceNames.get(row.deviceId) || row.deviceId) },
-      { className: "numeric", render: (row) => fmt(row.km, 1) + " km" },
-      { className: "numeric", render: (row) => fmt(row.liters, 1) + " L" },
-      { className: "numeric fuel-efficiency", render: (row) => fmt(row.km / row.liters, 2) + " km/L" }
-    ], "Sem combinações com dados de combustível no período.");
+    const baseline = allMatches.rows.reduce((sum, row) => ({ km: sum.km + row.km, liters: sum.liters + row.liters }), { km: 0, liters: 0 });
+    const average = baseline.liters > 0 ? baseline.km / baseline.liters : null;
+    const tableRows = (rows) => rows.map((row) => ({
+      ...row, id: JSON.stringify([row.driverId, row.deviceId || ""]), driver: userName(row.driverId) || "Motorista não identificado",
+      asset: deviceNames.get(row.deviceId) || row.deviceId,
+      risk: getRisk(row.km, row.liters, row.trips, average)
+    }));
+    window.FuelTables.render("driver-rows", tableRows(drivers), false);
+    window.FuelTables.render("asset-rows", tableRows(assets), true);
     const coverage = result.trips ? Math.round(result.rows.length / result.trips * 100) : 0;
     const unmatchedText = result.unmatched === null ? "" : "; " + result.unmatched.toLocaleString("pt-BR") + " registro(s) sem correspondência foram excluídos";
     byId("coverage-note").innerHTML = "Fonte: viagens e eventos FuelAndEnergyUsed do MyGeotab. Rendimento = distância percorrida ÷ litros consumidos. <span class=\"" + (coverage < 95 ? "fuel-warning" : "") + "\">Cobertura: " + coverage + "% das viagens têm consumo associado" + unmatchedText + ".</span>";

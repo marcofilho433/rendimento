@@ -1,23 +1,31 @@
 # Add-in de rendimento de combustível
 
-Página externa para MyGeotab, com filtros de período, grupo, ativo e motorista e duas tabelas:
-
-1. rendimento agregado por motorista;
-2. rendimento por motorista e ativo.
+Painel externo do MyGeotab com filtros de período, grupo, ativo e motorista. Apresenta rendimento por motorista e por motorista e ativo.
 
 ## Dados e cálculo
 
-- Usa o objeto API autenticado que o MyGeotab entrega ao Add-in; não guarda credenciais.
-- Consulta Trip para distância em km e motorista, e FuelAndEnergyUsed para consumo em litros.
-- Relaciona registros do mesmo ativo pela data/hora da viagem. Registros sem correspondência não entram no rendimento; a cobertura é mostrada no rodapé.
-- Rendimento = soma da distância ÷ soma dos litros. O limite da consulta é 25.000 registros por entidade e 93 dias por vez.
-- O banco é definido no MyGeotab em que o Add-in for instalado; a configuração não troca de banco nem autentica por fora.
+- Usa a API autenticada do MyGeotab, sem armazenar credenciais.
+- Consulta Trip e FuelAndEnergyUsed e associa os registros do mesmo ativo por horário de término, com tolerância de um segundo.
+- Rendimento é a soma da distância em km dividida pela soma dos litros. Registros sem correspondência são excluídos e a cobertura é exibida.
+- A consulta limita o período a 93 dias e solicita até 25.000 registros por entidade. O painel avisa quando esse limite é atingido.
+
+## Tabelas
+
+Os cabeçalhos permitem ordenar em ambas as direções. A engrenagem permite exibir ou ocultar colunas. As tabelas usam Table e Pill do Zenith 3.19.2.
+
+O perigo indica atenção ao baixo rendimento em relação à média ponderada da consulta. A média considera os filtros de período, grupo e ativo antes do filtro de motorista.
+
+- Alto abaixo de 80% da média.
+- Médio de 80% até menos de 100%.
+- Baixo a partir de 100%.
+- Sem dados quando há menos de três viagens associadas ou falta uma média válida.
+
+A classificação é uma referência operacional relativa. Diferenças de veículo, rota e carga podem afetar a comparação.
+
+## Desenvolvimento
+
+Execute `npm ci`, `npm test` e `npm run build`. O build gera tables.js e tables.css, publicados junto aos demais arquivos.
 
 ## Instalação
 
-1. Hospede os arquivos desta pasta em HTTPS público, sem hífen no caminho absoluto, conforme os requisitos de Add-ins externos do MyGeotab.
-2. Atualize items[0].url em manifest.json para a URL pública de index.html.
-3. No banco de destino, abra **Administração → Sistema → Configurações do sistema → Add-Ins → Novo Add-In**.
-4. Cole o conteúdo de manifest.json, salve e atualize o MyGeotab.
-
-O Add-in usa HTML, CSS e JavaScript puros. Não depende de CDN, biblioteca externa ou segredo de configuração.
+O banco é definido pela instalação no MyGeotab. O manifesto em manifest.json aponta para a página pública do GitHub Pages. Em Configurações do sistema, na aba Add-Ins, atualize a configuração e salve.
